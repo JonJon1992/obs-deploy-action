@@ -8,8 +8,14 @@ branding:
 
 inputs:
   obs-url:
-    description: 'URL base do obs (ex. https://obs.empresa.com).'
-    required: true
+    description: 'URL base do obs (ex. https://obs.empresa.com). Tem precedência sobre obs-url-template.'
+    required: false
+  obs-url-template:
+    description: 'Template para construir a URL a partir do environment, com placeholder {env} (ex. https://obs.{env}.empresa.com). Ignorado se obs-url estiver definido.'
+    required: false
+  environment:
+    description: 'Nome do environment (dev|staging|prod). Usado para substituir {env} em obs-url-template.'
+    required: false
   obs-api-key:
     description: 'api_key do obs com permissão de deploy.'
     required: true
@@ -59,6 +65,8 @@ runs:
       shell: bash
       env:
         OBS_URL: ${{ inputs.obs-url }}
+        OBS_URL_TEMPLATE: ${{ inputs.obs-url-template }}
+        OBS_ENVIRONMENT: ${{ inputs.environment }}
         OBS_API_KEY: ${{ inputs.obs-api-key }}
         SERVICE_NAME: ${{ inputs.service }}
         IMAGE_REF: ${{ inputs.image }}

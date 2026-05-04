@@ -2,14 +2,35 @@
 # deploy.sh — entrypoint da composite action `obs deploy`.
 #
 # Espera variáveis de ambiente fornecidas pelo action.yml:
-#   OBS_URL, OBS_API_KEY, SERVICE_NAME, IMAGE_REF,
-#   DEPLOY_TIMEOUT, POLL_INTERVAL
+#   OBS_URL                  URL explícita do obs (precedência)
+#   OBS_URL_TEMPLATE         template com placeholder {env}
+#   OBS_ENVIRONMENT          dev|staging|prod (substitui {env})
+#   OBS_API_KEY, SERVICE_NAME, IMAGE_REF, DEPLOY_TIMEOUT, POLL_INTERVAL
+#
+# Resolução de URL:
+#   1. Se OBS_URL definido → usado directamente
+#   2. Senão, se OBS_URL_TEMPLATE + OBS_ENVIRONMENT → substitui {env}
+#   3. Senão, exit 2
 #
 # Escreve outputs via $GITHUB_OUTPUT.
 
 set -euo pipefail
 
-: "${OBS_URL:?OBS_URL é obrigatório}"
+OBS_URL="${OBS_URL:-}"
+OBS_URL_TEMPLATE="${OBS_URL_TEMPLATE:-}"
+OBS_ENVIRONMENT="${OBS_ENVIRONMENT:-}"
+
+if [ -z "${OBS_URL}" ]; then
+  if [ -n "${OBS_URL_TEMPLATE}" ] && [ -n "${OBS_ENVIRONMENT}" ]; then
+    OBS_URL="${OBS_URL_TEMPLATE//\{env\}/${OBS_ENVIRONMENT}}"
+    OBS_URL="${OBS_URL//\{environment\}/${OBS_ENVIRONMENT}}"
+    echo "→ Resolved OBS_URL=${OBS_URL} from template (env=${OBS_ENVIRONMENT})"
+  else
+    echo "✗ obs-url is required (or pair obs-url-template + environment)"
+    exit 2
+  fi
+fi
+
 : "${OBS_API_KEY:?OBS_API_KEY é obrigatório}"
 : "${SERVICE_NAME:?SERVICE_NAME é obrigatório}"
 : "${IMAGE_REF:?IMAGE_REF é obrigatório}"
