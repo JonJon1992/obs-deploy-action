@@ -1,0 +1,67 @@
+name: 'obs deploy'
+description: 'Atualiza a imagem de um serviço no obs e aguarda a conclusão do deployment.'
+author: 'obs-containers'
+
+branding:
+  icon: 'box'
+  color: 'purple'
+
+inputs:
+  obs-url:
+    description: 'URL base do obs (ex. https://obs.empresa.com).'
+    required: true
+  obs-api-key:
+    description: 'api_key do obs com permissão de deploy.'
+    required: true
+  service:
+    description: 'Nome do serviço a atualizar.'
+    required: true
+  image:
+    description: 'Imagem completa com tag (ex. ghcr.io/empresa/vendas:abc1234).'
+    required: true
+  timeout:
+    description: 'Tempo máximo de espera em segundos.'
+    required: false
+    default: '300'
+  poll-interval:
+    description: 'Intervalo entre polls do estado do deployment, em segundos.'
+    required: false
+    default: '5'
+
+outputs:
+  revision:
+    description: 'Revisão resultante do deploy.'
+    value: ${{ steps.deploy.outputs.revision }}
+  previous-revision:
+    description: 'Revisão anterior.'
+    value: ${{ steps.deploy.outputs.previous_revision }}
+  deployment-id:
+    description: 'ID do deployment criado (vazio se a imagem não mudou).'
+    value: ${{ steps.deploy.outputs.deployment_id }}
+  image-changed:
+    description: 'true se a imagem foi alterada e gerou novo deployment.'
+    value: ${{ steps.deploy.outputs.image_changed }}
+  status:
+    description: 'Estado final do deployment (completed, failed, rolled_back, no-op).'
+    value: ${{ steps.deploy.outputs.status }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Verify dependencies
+      shell: bash
+      run: |
+        command -v curl >/dev/null || { echo "curl not found"; exit 127; }
+        command -v jq   >/dev/null || { echo "jq not found";   exit 127; }
+
+    - name: Deploy
+      id: deploy
+      shell: bash
+      env:
+        OBS_URL: ${{ inputs.obs-url }}
+        OBS_API_KEY: ${{ inputs.obs-api-key }}
+        SERVICE_NAME: ${{ inputs.service }}
+        IMAGE_REF: ${{ inputs.image }}
+        DEPLOY_TIMEOUT: ${{ inputs.timeout }}
+        POLL_INTERVAL: ${{ inputs.poll-interval }}
+      run: bash "$GITHUB_ACTION_PATH/deploy.sh"
